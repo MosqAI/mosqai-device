@@ -7,7 +7,7 @@ This codebase is written and compiled explicitly for the **AI-Thinker ESP32-CAM 
 
 ### Compilation & Flash Configurations:
 1. Open this directory inside the **Arduino IDE**.
-   Copy `src/mosqai_camera_node/secrets.example.h` to `secrets.h` in the same folder and fill in the Wi-Fi, the AI server address, the trap id and the AI service token. `secrets.h` is git-ignored: never put real passwords in the `.ino`.
+   Copy `src/mosqai_camera_node/secrets.example.h` to `secrets.h` in the same folder and fill in the Wi-Fi, the backend address, the device id and the device key. `secrets.h` is git-ignored: never put real passwords in the `.ino`.
 2. Navigate to `Tools` -> `Board` -> `ESP32 Arduino` and select **ESP32 Wrover Module** (or *AI Thinker ESP32-CAM* depending on your core library installations).
 3. Set your internal compilation properties as follows:
    * **Upload Speed:** `115200`
@@ -19,22 +19,29 @@ This codebase is written and compiled explicitly for the **AI-Thinker ESP32-CAM 
 ---
 
 ## Data Pipeline & Endpoint Communication Structure
-The node runs an **Hourly Delta-Polling Framework** to maximize outdoor battery life:
-1. On boot, the node initializes the OV2640 sensor configuration bounds to **VGA (640x480)** to match our YOLOv8 ONNX model constraints.
-2. The board performs an immediate network handshake check against `GET /api/v1/health`.
-3. Every hour, the microcontroller captures a frame, structures it into an industry-standard `multipart/form-data` payload array stream, and dispatches it over the local network via `POST /api/v1/trap/frame`.
+
+The camera talks only to `mosqai-backend`
+([contract](https://github.com/MosqAI/mosqai-docs/blob/develop/contracts/camera-http.md)):
+
+1. On boot it joins Wi-Fi and calls `GET /v1/ingest/ping` with its device id and key.
+2. About once an hour it takes a VGA (640x480) picture and sends it to
+   `POST /v1/ingest/frames` as `multipart/form-data`.
+3. The backend asks the AI service, counts what is new, and shows the result to
+   the device's owner (mobile app) and the health authority (dashboard).
+4. If delivery fails (no network, server error) it tries again after 5 minutes.
 
 ---
 
 ## Local Verification & Debug Testing Guide
-To verify end-to-end hardware-to-AI connectivity before merging your work branch:
-1. Keep your local AI Docker container active (`docker run -d -p 8000:8000 --name mosqai-ai-container mosqai-ai-core`).
-2. Flash this firmware code to your physical ESP32-CAM board.
-3. Keep the device plugged into your computer and open the **Arduino Serial Monitor** set to **`115200 baud`**.
-4. Check the logs: you will see the network connection establish, followed by an output response from the server displaying your exact target metrics JSON tracking schema:
-   ```json
-   {
-       "image_uid": "mosqai_traps/trap_TRAP-PROTOTYPE-01/frame_1029432",
-       "new_mosquitoes": 0
-   }
+
+1. Start the AI service (`docker compose up -d` in `mosqai-ai`) and the backend
+   (`pnpm start:dev` in `mosqai-backend`).
+2. Get a key: `pnpm device:key MSQ-001`, and put it in `secrets.h` with your
+   computer's Wi-Fi address as `BACKEND_URL`. Allow port 4000 through the firewall.
+3. Flash the board and open the **Serial Monitor** at **`115200 baud`**.
+4. Expected output:
    ```
+   [BOOT] Backend accepted this device: {"deviceId":"MSQ-001","ai":"up"}
+   [SERVER] 201 {"deviceId":"MSQ-001","detected":1,"newMosquitoes":0,"total":0,"captureId":null}
+   ```
+   A mosquito is counted once the second picture confirms it.

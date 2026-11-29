@@ -5,12 +5,14 @@
 #define WIFI_SSID        "your-wifi"
 #define WIFI_PASSWORD    "your-wifi-password"
 
-// mosqai-ai base URL, no trailing slash: http://<laptop-ip>:8000 locally,
-// or the hosted https:// address.
-#define AI_SERVER_URL    "http://192.168.1.10:8000"
+// mosqai-backend base URL, no trailing slash and no /v1: http://<laptop-ip>:4000
+// locally (not "localhost"), or the hosted https:// address.
+#define BACKEND_URL      "http://192.168.1.10:4000"
 
-// The camera's id in the AI service. The backend links it to a device (Device.cameraId).
-#define TRAP_ID          "TRAP-PROTOTYPE-01"
+// Shown when the device is registered (dashboard: Devices -> Add device, or
+// `pnpm device:key MSQ-001` in mosqai-backend). The key is shown only once.
+#define DEVICE_ID        "MSQ-001"
+#define DEVICE_KEY       "mqk_paste-the-key-here"
 
-// Same value as AI_SERVICE_TOKEN in mosqai-ai's .env. Sent as X-Service-Token.
-#define AI_SERVICE_TOKEN "paste-the-token-here"
+// Optional: time between pictures in milliseconds (default one hour).
+// #define FRAME_INTERVAL_MS 3600000UL
